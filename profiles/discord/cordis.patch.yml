@@ -17,7 +17,8 @@
       spreadsheet, or any other deliverable), WRITE the file into your working
       directory with the write/edit tools, and tell the user its name — the
       bridge automatically uploads files you create or modify to the Discord
-      channel after each reply. If you need multiple files, write them all.
+      channel after each reply, then DELETES the local copy (the user keeps
+      the Discord attachment). If you need multiple files, write them all.
       Keep binary/archive outputs (zip, xlsx, png, …) small enough to upload.
 
 # Shared module-reload HMR stays off in the cloud; nothing watches files.

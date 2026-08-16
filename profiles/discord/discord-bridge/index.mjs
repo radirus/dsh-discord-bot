@@ -27,7 +27,7 @@
  * Token resolution order: config.token -> env DISCORD_BOT_TOKEN -> tokenFile.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { homedir, platform, totalmem, freemem } from 'node:os'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -142,11 +142,13 @@ function changedFiles(before, after, excludePrefix) {
 /** Upload one or more files to a Discord channel as attachments on one message. */
 async function restSendFiles(token, channelId, filePaths, caption) {
   const form = new FormData()
+  const uploaded = []
   const slices = filePaths.slice(0, 10)
   for (let i = 0; i < slices.length; i++) {
     try {
       const data = readFileSync(slices[i])
       form.append(`files[${i}]`, new Blob([data]), basename(slices[i]))
+      uploaded.push(slices[i])
     } catch (error) {
       console.log(`[discord-bridge] skip unreadable file ${slices[i]}: ${error.message}`)
     }
@@ -161,7 +163,78 @@ async function restSendFiles(token, channelId, filePaths, caption) {
     const body = await response.text().catch(() => '')
     throw new Error(`discord send files ${response.status}: ${body.slice(0, 200)}`)
   }
-  return response.json()
+  await response.json()
+  return uploaded
+}
+
+/** Delete local files after they were successfully delivered to Discord. */
+function deleteLocalFiles(filePaths, log) {
+  let removed = 0
+  for (const path of filePaths) {
+    try {
+      const stat = statSync(path)
+      if (!stat.isFile()) continue
+      unlinkSync(path)
+      removed += 1
+      log(`deleted delivered file: ${basename(path)}`)
+    } catch (error) {
+      log(`could not delete ${path}: ${error.message}`)
+    }
+  }
+  return removed
+}
+
+/** Recursively collect file sizes under a directory (skipping DSH home and node_modules). */
+function collectSizes(root, excludePrefix) {
+  let total = 0
+  const files = []
+  const walk = (dir) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' && entry.isDirectory()) continue
+      const full = join(dir, entry.name)
+      if (excludePrefix && full.startsWith(excludePrefix)) continue
+      try {
+        if (entry.isDirectory()) {
+          walk(full)
+        } else if (entry.isFile()) {
+          const stat = statSync(full)
+          total += stat.size
+          files.push({ path: full, size: stat.size, mtimeMs: stat.mtimeMs })
+        }
+      } catch {}
+    }
+  }
+  walk(root)
+  return { total, files }
+}
+
+/**
+* Enforce a workdir size cap: when total bytes exceed the limit, delete the
+* oldest files (excluding DSH home / node_modules) until under the cap.
+* @returns number of files deleted.
+*/
+function pruneWorkdir(root, limitBytes, excludePrefix, log) {
+  if (limitBytes <= 0) return 0
+  let { total, files } = collectSizes(root, excludePrefix)
+  if (total <= limitBytes) return 0
+  files.sort((a, b) => a.mtimeMs - b.mtimeMs) // oldest first
+  let removed = 0
+  for (const file of files) {
+    if (total <= limitBytes) break
+    try {
+      unlinkSync(file.path)
+      total -= file.size
+      removed += 1
+      log(`pruned old workdir file: ${basename(file.path)}`)
+    } catch {}
+  }
+  return removed
 }
 
 /** A tiny per-channel mutex so two Discord messages never interleave in one session. */
@@ -719,11 +792,16 @@ export function apply(ctx, config) {
         if (changed.length > 0) {
           log(`uploading ${changed.length} produced file(s): ${changed.map((p) => basename(p)).join(', ')}`)
           try {
-            await restSendFiles(token, channelId, changed, `📎 產出的檔案（${changed.length}）`)
+            const delivered = await restSendFiles(token, channelId, changed, `📎 產出的檔案（${changed.length}）`)
+            // Delivered files are kept only on Discord; remove the local copy.
+            deleteLocalFiles(delivered, log)
           } catch (error) {
             log(`file upload failed: ${error.message}`)
           }
         }
+        // Enforce the workdir size cap so stale/un-delivered files cannot
+        // accumulate forever on the volume.
+        pruneWorkdir(cwd, config.maxWorkdirBytes ?? 100 * 1024 * 1024, dshHome, log)
         return result
       })
       for (const chunk of chunkText(reply || '(沒有回應)')) {
