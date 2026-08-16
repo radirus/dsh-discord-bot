@@ -27,8 +27,8 @@
  * Token resolution order: config.token -> env DISCORD_BOT_TOKEN -> tokenFile.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { homedir, platform, totalmem, freemem } from 'node:os'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
@@ -99,6 +99,69 @@ function chunkText(text) {
   }
   if (rest) chunks.push(rest)
   return chunks
+}
+
+/** Recursively snapshot (path -> mtimeMs) of every regular file under a directory. */
+function snapshotFiles(root) {
+  const map = new Map()
+  const walk = (dir) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry.name)
+      try {
+        if (entry.isDirectory()) {
+          walk(full)
+        } else if (entry.isFile()) {
+          const stat = statSync(full)
+          map.set(full, stat.mtimeMs)
+        }
+      } catch {}
+    }
+  }
+  try {
+    walk(root)
+  } catch {}
+  return map
+}
+
+/** Files newly created or modified between two snapshots (ignores the DSH home). */
+function changedFiles(before, after, excludePrefix) {
+  const changed = []
+  for (const [path, mtime] of after) {
+    if (excludePrefix && path.startsWith(excludePrefix)) continue
+    if (before.get(path) !== mtime) changed.push(path)
+  }
+  return changed.sort()
+}
+
+/** Upload one or more files to a Discord channel as attachments on one message. */
+async function restSendFiles(token, channelId, filePaths, caption) {
+  const form = new FormData()
+  const slices = filePaths.slice(0, 10)
+  for (let i = 0; i < slices.length; i++) {
+    try {
+      const data = readFileSync(slices[i])
+      form.append(`files[${i}]`, new Blob([data]), basename(slices[i]))
+    } catch (error) {
+      console.log(`[discord-bridge] skip unreadable file ${slices[i]}: ${error.message}`)
+    }
+  }
+  form.append('payload_json', JSON.stringify({ content: caption ?? '' }))
+  const response = await fetch(`${REST_BASE}/channels/${channelId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bot ${token}` },
+    body: form,
+  })
+  if (!response.ok) {
+    const body = await response.text().catch(() => '')
+    throw new Error(`discord send files ${response.status}: ${body.slice(0, 200)}`)
+  }
+  return response.json()
 }
 
 /** A tiny per-channel mutex so two Discord messages never interleave in one session. */
@@ -645,7 +708,23 @@ export function apply(ctx, config) {
 
       const reply = await mutexFor(channelId).run(async () => {
         const agent = await ensureAgent(ctx, channelId, config, state.epochs)
-        return runTurn(ctx, agent, text)
+        // Snapshot the working directory before the turn, then upload any
+        // files the agent created or modified during the turn.
+        const cwd = agent.session?.header?.cwd ?? config.cwd ?? process.cwd()
+        const dshHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : undefined
+        const before = snapshotFiles(cwd)
+        const result = await runTurn(ctx, agent, text)
+        const after = snapshotFiles(cwd)
+        const changed = changedFiles(before, after, dshHome)
+        if (changed.length > 0) {
+          log(`uploading ${changed.length} produced file(s): ${changed.map((p) => basename(p)).join(', ')}`)
+          try {
+            await restSendFiles(token, channelId, changed, `📎 產出的檔案（${changed.length}）`)
+          } catch (error) {
+            log(`file upload failed: ${error.message}`)
+          }
+        }
+        return result
       })
       for (const chunk of chunkText(reply || '(沒有回應)')) {
         await restSend(token, channelId, chunk)

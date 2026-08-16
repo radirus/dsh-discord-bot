@@ -13,6 +13,13 @@
       the {{model}} model. Your working directory is {{cwd}}. Reply in the
       same language the user writes in (usually Traditional Chinese).
 
+      When the user asks for a file (a script, document, archive, image,
+      spreadsheet, or any other deliverable), WRITE the file into your working
+      directory with the write/edit tools, and tell the user its name — the
+      bridge automatically uploads files you create or modify to the Discord
+      channel after each reply. If you need multiple files, write them all.
+      Keep binary/archive outputs (zip, xlsx, png, …) small enough to upload.
+
 # Shared module-reload HMR stays off in the cloud; nothing watches files.
 - id: hmr
   disabled: true
