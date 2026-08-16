@@ -13,9 +13,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-# The harness needs a writable home. Everything under /data should live on a
-# persistent volume (Railway Volume / Render Disk) so sessions and notes
-# survive redeploys and restarts.
+# The harness home lives on a persistent volume (Railway Volume / Render Disk
+# mounted at /data) so sessions, notes, and state survive redeploys. The
+# profile itself ships INSIDE the image (below) and is seeded into the home at
+# boot — a fresh volume must not wipe the bot's configuration.
 ENV DSH_HOME=/data/.dsh \
     NODE_ENV=production
 
@@ -25,18 +26,18 @@ WORKDIR /app
 # sandbox, persistence — everything the Discord bridge drives).
 RUN npm install -g @deepseek-ai/dsh@latest
 
-# Ship the Discord-only profile: base engine + bridge, no web surface.
-COPY profiles/discord/ $DSH_HOME/profiles/discord/
+# Ship the Discord-only profile inside the image at a NON-volume path.
+COPY profiles/discord/ /app/dsh-profile/discord/
 
-# NOTE: do NOT create $DSH_HOME/profiles/node_modules here — the harness
-# maintains that flat symlink fallback itself at boot (healProfilesModuleFallback),
-# and a hand-made link tree conflicts with it. The bridge's @deepseek-ai/*
-# imports resolve through that fallback exactly like every other in-box plugin.
-# The boot-time import check below still verifies the module parses and its
-# own top-level imports resolve to real packages once the fallback exists.
-# Verify the bridge module is syntactically valid at build time (full
-# resolution happens at boot after the harness builds its fallback).
-RUN node --check $DSH_HOME/profiles/discord/discord-bridge/index.mjs
+# Verify the bridge module is syntactically valid at build time (full import
+# resolution happens at boot after the harness builds its module fallback).
+RUN node --check /app/dsh-profile/discord/discord-bridge/index.mjs
+
+# Seed the profile into $DSH_HOME at boot without clobbering a populated home
+# (cp -n: no-clobber), then run the engine. `exec` keeps dsh as PID 1 so
+# Railway restart policies see the real process.
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 # The token/key come from the environment (never baked into the image):
 #   DISCORD_BOT_TOKEN  — the Discord bot token (required)
@@ -44,5 +45,5 @@ RUN node --check $DSH_HOME/profiles/discord/discord-bridge/index.mjs
 #                        and !search)
 #   DISCORD_TZ         — optional IANA timezone for /time
 
-# Boot only the engine + bridge.
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["dsh", "--profile", "discord"]
