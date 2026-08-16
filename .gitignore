@@ -1,0 +1,15 @@
+# Local test artifacts
+.test-dsh/
+test-dsh/
+
+# Node
+node_modules/
+
+# Logs & secrets — never commit these
+*.log
+discord-bot.token
+.env
+.credentials.yaml
+
+# Git
+.DS_Store

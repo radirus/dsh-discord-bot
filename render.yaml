@@ -1,0 +1,24 @@
+# Render Blueprint — deploy the Discord bot as a background worker.
+# Uses a persistent Disk at /data so sessions survive redeploys.
+#
+# 1. Create a repo with these files (or a GitHub repo containing this folder).
+# 2. In Render: New → Blueprint, point at the repo. It reads this file.
+# 3. Fill in the two env vars in the dashboard.
+#
+# Note: the FREE tier sleeps workers after ~15 min of no activity, which would
+# disconnect the bot. Use a paid instance (or Railway) for 24/7 uptime.
+services:
+  - type: worker
+    name: dsh-discord-bot
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DISCORD_BOT_TOKEN
+        sync: false # set in the Render dashboard
+      - key: DEEPSEEK_API_KEY
+        sync: false
+    disk:
+      name: dsh-data
+      mountPath: /data
+      sizeGB: 1

@@ -1,0 +1,26 @@
+# dsh-discord profile patch: the full agent engine from dsh-base, plus the
+# Discord bridge. No web server, no browser UI — the only network surface is
+# the Discord gateway + REST API, so this process is safe to expose to the
+# internet. Headless-style: tools register in the host layer (no agent-preset
+# roster needed), exactly like the shipped `headless` profile.
+
+# The deployment-default persona is set by the web surface; this profile
+# gives the Discord agent a chat-oriented persona.
+- id: system-prompt
+  config:
+    persona: >-
+      You are an AI assistant chatting with the user through a Discord bot in
+      the {{model}} model. Your working directory is {{cwd}}. Reply in the
+      same language the user writes in (usually Traditional Chinese).
+
+# Shared module-reload HMR stays off in the cloud; nothing watches files.
+- id: hmr
+  disabled: true
+
+- insert:
+    # The Discord bridge: one durable agent session per channel.
+    - id: discord-bridge
+      name: './discord-bridge/index.mjs'
+      inject: [agents, agentDefaultModel, sessions]
+      config:
+        channels: ['1538486712840355841', '1128696729504579584']

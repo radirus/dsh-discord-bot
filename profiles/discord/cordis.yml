@@ -1,0 +1,7 @@
+# dsh profile root — composed as patches: dsh-base bundle, then
+# cordis.patch.yml below. The base bundle provides the full agent engine
+# (llm, session, agents, tools, sandbox, presets, persistence) without any
+# web server or browser UI, so it is safe to expose this process to the
+# internet: the only network surface is the Discord gateway + REST API.
+[]
+

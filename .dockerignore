@@ -1,0 +1,7 @@
+node_modules
+npm-debug.log
+.test-dsh
+.git
+.gitignore
+README.md
+*.md
