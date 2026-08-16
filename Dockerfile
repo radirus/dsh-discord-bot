@@ -29,13 +29,13 @@ RUN npm install -g @deepseek-ai/dsh@latest
 COPY profiles/discord/ $DSH_HOME/profiles/discord/
 
 # Module resolution: the bridge module sits inside the profile tree and
-# imports @deepseek-ai/* packages by bare specifier. Those deps live under the
-# global install's @deepseek-ai scope. Recreate the flat fallback directory
-# ($DSH_HOME/profiles/node_modules) the loader expects, and FAIL THE BUILD if
-# the bridge cannot actually resolve its imports — a broken import must never
-# ship.
+# imports @deepseek-ai/* packages by bare specifier. `npm install -g` nests
+# the harness's dependencies under the dsh package itself, so point the flat
+# fallback directory ($DSH_HOME/profiles/node_modules) at THAT scope, and
+# FAIL THE BUILD if the bridge cannot actually resolve its imports — a broken
+# import must never ship.
 RUN mkdir -p $DSH_HOME/profiles/node_modules \
- && ln -s "$(npm root -g)/@deepseek-ai" $DSH_HOME/profiles/node_modules/@deepseek-ai \
+ && ln -s "$(npm root -g)/@deepseek-ai/dsh/node_modules/@deepseek-ai" $DSH_HOME/profiles/node_modules/@deepseek-ai \
  && node -e "import('file://' + process.env.DSH_HOME + '/profiles/discord/discord-bridge/index.mjs').then(m => { if (!m.name) process.exit(1); console.log('bridge import OK:', m.name) }).catch(e => { console.error('bridge import FAILED:', e.message); process.exit(1) })"
 
 # The token/key come from the environment (never baked into the image):
