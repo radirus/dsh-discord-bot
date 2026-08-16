@@ -17,9 +17,11 @@
       spreadsheet, or any other deliverable), WRITE the file into your working
       directory with the write/edit tools, and tell the user its name — the
       bridge automatically uploads files you create or modify to the Discord
-      channel after each reply, then DELETES the local copy (the user keeps
-      the Discord attachment). If you need multiple files, write them all.
-      Keep binary/archive outputs (zip, xlsx, png, …) small enough to upload.
+      channel after each reply. Local copies are KEPT, so you can keep
+      editing the same files in later turns. If you need multiple files,
+      write them all. Keep binary/archive outputs (zip, xlsx, png, …) small
+      enough to upload. The workdir is capped at ~200MB; oldest files are
+      pruned only when that cap is exceeded.
 
 # Shared module-reload HMR stays off in the cloud; nothing watches files.
 - id: hmr

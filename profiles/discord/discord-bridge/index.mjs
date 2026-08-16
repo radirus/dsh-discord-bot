@@ -167,23 +167,6 @@ async function restSendFiles(token, channelId, filePaths, caption) {
   return uploaded
 }
 
-/** Delete local files after they were successfully delivered to Discord. */
-function deleteLocalFiles(filePaths, log) {
-  let removed = 0
-  for (const path of filePaths) {
-    try {
-      const stat = statSync(path)
-      if (!stat.isFile()) continue
-      unlinkSync(path)
-      removed += 1
-      log(`deleted delivered file: ${basename(path)}`)
-    } catch (error) {
-      log(`could not delete ${path}: ${error.message}`)
-    }
-  }
-  return removed
-}
-
 /** Recursively collect file sizes under a directory (skipping DSH home and node_modules). */
 function collectSizes(root, excludePrefix) {
   let total = 0
@@ -792,16 +775,16 @@ export function apply(ctx, config) {
         if (changed.length > 0) {
           log(`uploading ${changed.length} produced file(s): ${changed.map((p) => basename(p)).join(', ')}`)
           try {
-            const delivered = await restSendFiles(token, channelId, changed, `📎 產出的檔案（${changed.length}）`)
-            // Delivered files are kept only on Discord; remove the local copy.
-            deleteLocalFiles(delivered, log)
+            await restSendFiles(token, channelId, changed, `📎 產出的檔案（${changed.length}）`)
+            // Local copies are KEPT so the agent can keep editing the same
+            // files across turns; the size cap below prevents unbounded growth.
           } catch (error) {
             log(`file upload failed: ${error.message}`)
           }
         }
-        // Enforce the workdir size cap so stale/un-delivered files cannot
+        // Enforce the workdir size cap (default 200MB) so stale files cannot
         // accumulate forever on the volume.
-        pruneWorkdir(cwd, config.maxWorkdirBytes ?? 100 * 1024 * 1024, dshHome, log)
+        pruneWorkdir(cwd, config.maxWorkdirBytes ?? 200 * 1024 * 1024, dshHome, log)
         return result
       })
       for (const chunk of chunkText(reply || '(沒有回應)')) {
