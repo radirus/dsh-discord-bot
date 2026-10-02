@@ -1,0 +1,121 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK TC}
+\setCJKsansfont{Noto Sans CJK TC}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usepackage{xcolor}
+\linespread{1.35}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries 實驗 2\quad 一維運動與牛頓第二定律\\[2pt]
+  (Newton's Second Law) 預報問題}\\[10pt]
+  原科院學士班二年級\quad 114010072\quad 余崑銘
+\end{center}
+\vspace{4pt}\hrule\vspace{10pt}
+
+% ---------------------------------------------------------------
+\section*{1.}
+\textbf{題目：}在實驗一：測試軌道摩擦力與水平中，若測量由左往右的加速度平均量值為
+$a_+ = \SI{0.40}{cm/s^2}$；由右往左的加速度平均量值為 $a_- = \SI{1.60}{cm/s^2}$，
+車和車上砝碼質量為 \SI{400}{g}。請由實驗數據，推算傾斜角度和摩擦力？
+
+\textbf{已知：}
+\[
+M = \SI{0.400}{kg},\quad
+a_+ = \SI{4.0e-3}{m/s^2},\quad
+a_- = \SI{1.60e-2}{m/s^2},\quad
+g = \SI{9.8}{m/s^2}
+\]
+
+\textbf{判斷傾斜方向：}
+實驗一中滑車被輕推後自由滑行，摩擦力 $f$ 恆與運動方向相反，滑車兩個方向皆作減速運動。
+上坡時重力分量 $Mg\sin\theta$ 與摩擦力同向，減速較大；下坡時兩者反向，減速較小。
+由於 $a_- > a_+$，故往左為上坡，\textbf{軌道左端較高}。
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  % 軌道（角度誇大繪示）
+  \draw[thick] (0,2) -- (9,0);
+  \draw[dashed] (0,0) -- (9,0);
+  \draw (7.4,0) arc (180:167.5:1.6);
+  \node at (6.9,0.18) {$\theta$};
+  \node[above left] at (0,2) {左（高）};
+  \node[below right] at (9,0) {右（低）};
+  % 滑車
+  \begin{scope}[shift={(4.0,1.11)},rotate=-12.5]
+    \draw[fill=gray!25] (-0.6,0) rectangle (0.6,0.6);
+    \node at (0,0.3) {\small $M$};
+    \draw[->,thick,red]  (0.7,0.3) -- (2.2,0.3);
+    \draw[->,thick,blue] (-0.7,0.3) -- (-2.0,0.3);
+  \end{scope}
+  \node[red,above right] at (5.5,1.05) {\small $Mg\sin\theta$（恆指向下坡）};
+  \node[blue,above] at (2.3,2.0) {\small $f$（左$\to$右滑行時）};
+\end{tikzpicture}\\[-2pt]
+{\small 示意圖（傾斜角度誇大繪示）}
+\end{center}
+
+\textbf{列式（講義式 (6)，未掛重物）：}
+\begin{align}
+\text{左}\rightarrow\text{右（下坡）：}\quad M a_+ &= f - Mg\sin\theta \label{eq:down}\\
+\text{右}\rightarrow\text{左（上坡）：}\quad M a_- &= f + Mg\sin\theta \label{eq:up}
+\end{align}
+
+\textbf{求摩擦力：}式 \eqref{eq:down} $+$ 式 \eqref{eq:up}
+\[
+f = \frac{M(a_+ + a_-)}{2}
+  = \frac{0.400 \times (0.0040 + 0.0160)}{2}
+  = \boxed{\SI{4.0e-3}{N}}
+\]
+
+\textbf{求傾斜角：}式 \eqref{eq:up} $-$ 式 \eqref{eq:down}
+\[
+\sin\theta = \frac{a_- - a_+}{2g}
+           = \frac{0.0160 - 0.0040}{2 \times 9.8}
+           \approx 6.1\times10^{-4}
+\]
+\[
+\theta \approx \SI{6.1e-4}{rad} \approx \boxed{0.035^\circ}\quad\text{（左端較高）}
+\]
+
+\textbf{驗算：}$Mg\sin\theta = 0.400\times9.8\times6.1\times10^{-4} \approx \SI{2.4e-3}{N}$，代回：
+\[
+\frac{0.0040 - 0.0024}{0.400} = \SI{0.0040}{m/s^2} = a_+ \;\checkmark,\qquad
+\frac{0.0040 + 0.0024}{0.400} = \SI{0.0160}{m/s^2} = a_- \;\checkmark
+\]
+
+\textbf{補充：}摩擦係數
+$\mu = \dfrac{f}{Mg} = \dfrac{0.0040}{3.92} \approx 1.0\times10^{-3}$。
+
+% ---------------------------------------------------------------
+\section*{2.}
+\textbf{題目：}進行實驗五：系統總質量不變時，拉力與加速度的關係時，若要增加拉力測量，
+需要在實驗開始前就先將砝碼如何安排？
+
+\textbf{答：}
+\begin{enumerate}[leftmargin=2em]
+  \item 實驗開始前，\textbf{先將之後要用來增加拉力的所有砝碼都放在滑車上}，
+        掛鉤上只放一個（或少量）砝碼。
+  \item 將滑車、全部砝碼與掛鉤一起放上電子秤，測量系統總質量 $M+m$。
+  \item 每次要增加拉力時，\textbf{從滑車上取下砝碼，改放到掛鉤上}，
+        而不是從外面另外加砝碼。
+\end{enumerate}
+
+\textbf{理由：}由講義式 (2)
+\[
+a = \frac{mg}{M+m}
+\]
+砝碼只是在系統內部移動，系統總質量 $M+m$ 保持不變，只有拉力 $mg$ 增加，
+因此 $a$ 與 $mg$ 成正比，$a$ 對 $mg$ 作圖的斜率即為 $1/(M+m)$。
+若從外部另外加砝碼到掛鉤上，總質量也會跟著改變，便無法只控制拉力這一個變因。
+此外，實驗五須在\textbf{水平軌道}上進行。
+
+\end{document}
